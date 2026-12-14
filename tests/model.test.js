@@ -228,3 +228,14 @@ test('Sicherung aus LessonObserver: Kurse, Sitzplan, Einträge, Einstellungen', 
   assert.equal(state.entries.find((e) => e.id === 'e3').reason, 'Fleiß');
   assert.equal(M.jokerState(state.entries.filter((e) => e.studentId === 'a'), 4).points, 4);
 });
+
+test('Weiche Trennstellen in langen Namen', async () => {
+  const { softHyphenate } = await import('../js/util.js');
+  const show = (n) => softHyphenate(n).replace(/­/g, '-');
+  assert.equal(show('Maximilian'), 'Maxi-mi-lian');
+  assert.equal(show('Florentina'), 'Flo-ren-ti-na');
+  assert.equal(show('Noah'), 'Noah');
+  assert.equal(show('Lena H.'), 'Lena H.');
+  assert.equal(show('Fischer'), 'Fischer');
+  assert.equal(softHyphenate('Annalena').replace(/­/g, ''), 'Annalena');
+});

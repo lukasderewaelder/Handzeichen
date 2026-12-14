@@ -6,7 +6,7 @@ Web-App zum Erfassen und Auswerten der mündlichen Mitarbeit, gedacht vor allem 
 
 Es gibt keine Reiter und keine Menüleiste. Der Kurs füllt den Bildschirm als Raum, jede Person hat ein Pult (als Liste oder im Sitzplan, Reihe 1 unten an der Tafel). Der Raum scrollt nicht, die Pulte passen sich der Fläche an.
 
-- **Bewerten:** auf ein Pult drücken und in eine Richtung ziehen. Oben ++, rechts oben +, rechts ○, rechts unten −, unten −−; links unten fehlt, links Marker, links oben Joker-Punkt. Antippen öffnet den Ring zum Antippen, die Mitte öffnet die Person.
+- **Bewerten:** ein Pult kurz gedrückt halten (0,4 s), bis der Ring erscheint, dann in eine Richtung ziehen. Oben ++, rechts oben +, rechts ○, rechts unten −, unten −−; links unten fehlt, links Marker, links oben Joker-Punkt. Loslassen ohne Ziehen lässt den Ring zum Antippen offen, die Mitte öffnet die Person. Kurzes Antippen löst nichts aus.
 - **Tafel (unten):** Runde, Nachtragen, Auswertung, Auswahl. Runde, Auswahl, Strichliste und Umsetzen laufen direkt im Raum; die Tafel zeigt dann die passenden Knöpfe.
 - **Türschild (oben links):** Kurs und Erfassungstag; öffnet den Flur mit Kursen, Einstellungen, Datensicherung und Hilfe.
 - **Leisten:** Person, Auswertung, Export, Kurs bearbeiten usw. kommen als Leiste von der Seite (Handy: ganzer Bildschirm, ab 980 px neben dem Raum).

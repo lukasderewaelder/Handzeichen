@@ -1,4 +1,4 @@
-// Der Raum: Pulte im Grundriss, Bewertungsring (drücken und ziehen), Auswahl, Umsetzen, Strichliste, Runde.
+// Der Raum: Pulte im Grundriss, Bewertungsring (halten und ziehen), Auswahl, Umsetzen, Strichliste, Runde.
 import * as M from './model.js';
 import { store, commit } from './store.js';
 import {
@@ -6,8 +6,8 @@ import {
   entriesOfCapture, termOf, isPastCapture,
 } from './ctx.js';
 import { roundInfo, rateCurrent } from './round.js';
-import { esc, todayKey, fmtNum, daysBetween, norm, clamp } from './util.js';
-import { chooseAt, toast } from './ui.js';
+import { esc, todayKey, fmtNum, daysBetween, norm, clamp, softHyphenate } from './util.js';
+import { chooseAt, toast, vibrate } from './ui.js';
 
 /* ---------- Zeichnen ---------- */
 
@@ -93,7 +93,7 @@ function deskInner(p, x) {
     const ago = lr && lr.date !== '0000-00-00' ? daysBetween(lr.date, todayKey()) : null;
     detail = `<span class="dt">${st.avg != null ? `<span class="${st.n < 3 ? 'pale' : ''}">Ø ${fmtNum(st.avg)}</span> · ` : ''}${st.n}× · ${ago == null ? 'nie' : ago === 0 ? 'heute' : `vor ${ago} T.`}</span>`;
   }
-  return `<span class="nm">${esc(x.names[id])}</span><span class="lo">${low}</span>${detail}${jok && !x.lens ? `<span class="jk" title="${jok} Joker verfügbar">★${jok > 1 ? jok : ''}</span>` : ''}`;
+  return `<span class="nm">${esc(softHyphenate(x.names[id]))}</span><span class="lo">${low}</span>${detail}${jok && !x.lens ? `<span class="jk" title="${jok} Joker verfügbar">★${jok > 1 ? jok : ''}</span>` : ''}`;
 }
 
 function deskLabel(p, x) {
@@ -136,7 +136,7 @@ function emptyHtml() {
   return `<div class="welcome">
     <svg class="w-ring" viewBox="-100 -100 200 200" aria-hidden="true">${ringPaths(30, 92)}<circle r="26" class="w-c"/></svg>
     <h1>Handzeichen</h1>
-    <p class="lead">Dein Kurs als Raum: Jede Person hat ein Pult. Drücke auf einen Namen und ziehe in eine Richtung, um zu bewerten. Nach oben ist gut, nach unten schwach.</p>
+    <p class="lead">Dein Kurs als Raum: Jede Person hat ein Pult. Halte einen Namen kurz gedrückt, bis der Ring erscheint, und ziehe in eine Richtung. Nach oben ist gut, nach unten schwach.</p>
     <ol>
       <li><b>Kurs mit Schülerliste anlegen.</b> Eine Liste aus Excel oder einem Textdokument lässt sich einfügen.</li>
       <li><b>Halbjahre prüfen.</b> Eingestellt ist ${yr(t.h1.start)} bis ${yr(t.h2.end)}. Die Ferien sind je Bundesland verschieden.</li>
@@ -222,7 +222,7 @@ function fit(root, c, seatMode, x) {
     tw = (W - (B - 1) * aisle - B * 3) / (2 * B);
     const rowH = (H - (R - 1) * rowGap) / R;
     // Hochkant-Handy: schmale Pulte dürfen höher werden, damit Tippfläche und Wertungen Platz haben
-    th = narrow ? Math.min(rowH, Math.max(cfg.max * 1.6, 110)) : Math.min(rowH, (tw / cfg.asp) * 1.35, cfg.max);
+    th = narrow ? Math.min(rowH, Math.max(cfg.max * 1.6, 140)) : Math.min(rowH, (tw / cfg.asp) * 1.35, cfg.max);
     floor.style.setProperty('--aisle', `${aisle}px`);
     floor.style.setProperty('--rowgap', `${rowGap}px`);
   } else {
@@ -256,13 +256,21 @@ function fit(root, c, seatMode, x) {
   }
   root.classList.toggle('scrolls', scroll);
   const longest = Math.max(4, ...Object.values(x.names).map((n) => n.length));
-  const inline = c.view.size === 'compact';
-  let fs = clamp(th * cfg.k * (inline ? 1 : 1.05), 11, 26);
-  // Innenabstand des Pults wächst mit der Schrift (in em), außer bei sehr schmalen Pulten
-  const tight = tw < 70;
-  fs = Math.min(fs, (tw - (inline ? 40 : tight ? 8 : 4)) / (longest * 0.7 + (tight ? 0 : 1.1)));
-  fs = Math.max(fs, 10);
+  // Hohe, schmale Pulte (Sitzplan hochkant am Handy): Name oben in zwei Zeilen mit Silbentrennung, Wertungen darunter
+  const tall = th > tw * 1.35 && tw < 120;
+  const inline = c.view.size === 'compact' && !tall;
+  const tight = tw < 70 && !tall;
+  let fs;
+  if (tall) {
+    fs = clamp(Math.min((tw - 6) / (6 * 0.64), th * 0.2), 11, 20);
+  } else {
+    fs = clamp(th * cfg.k * (inline ? 1 : 1.05), 11, 26);
+    // Innenabstand des Pults wächst mit der Schrift (in em), außer bei sehr schmalen Pulten
+    fs = Math.min(fs, (tw - (inline ? 40 : tight ? 8 : 4)) / (longest * 0.7 + (tight ? 0 : 1.1)));
+    fs = Math.max(fs, 10);
+  }
   floor.classList.toggle('tight', tight);
+  floor.classList.toggle('tall', tall);
   floor.style.setProperty('--tw', `${tw}px`);
   floor.style.setProperty('--th', `${th}px`);
   floor.style.setProperty('--fs', `${fs}px`);
@@ -271,7 +279,12 @@ function fit(root, c, seatMode, x) {
   // Einzelne lange Namen, die trotzdem nicht passen, bekommen eine eigene kleinere Schrift
   for (const nm of floor.querySelectorAll('.desk .nm')) {
     nm.style.fontSize = '';
-    if (nm.scrollWidth > nm.clientWidth + 1) nm.style.fontSize = `${Math.max(8, (fs * nm.clientWidth) / nm.scrollWidth - 0.2)}px`;
+    if (tall) {
+      // höchstens zwei Zeilen und nichts ragt seitlich heraus
+      let f = fs;
+      const over = () => nm.scrollWidth > nm.clientWidth + 1 || nm.scrollHeight > f * 1.1 * 2 + 2;
+      while (over() && f > 9) { f -= 0.5; nm.style.fontSize = `${f}px`; }
+    } else if (nm.scrollWidth > nm.clientWidth + 1) nm.style.fontSize = `${Math.max(8, (fs * nm.clientWidth) / nm.scrollWidth - 0.2)}px`;
   }
   lastFit = { W, H };
 }
@@ -473,19 +486,39 @@ function onDown(e) {
   }
   if (ui.mode === 'tally') {
     e.preventDefault();
-    g = { kind: 'tally', pid: e.pointerId, id, held: false, timer: setTimeout(() => { if (g) { g.held = true; lastHeld = Date.now(); bump(id, -1); navigator.vibrate?.(20); } }, 450) };
+    g = { kind: 'tally', pid: e.pointerId, id, held: false, timer: setTimeout(() => { if (g) { g.held = true; lastHeld = Date.now(); bump(id, -1); vibrate(store.state.settings.vibrate, 20); } }, 450) };
     return;
   }
-  // normal und Runde: Ring
+  // normal und Runde: Ring erst nach kurzem Halten, damit ein flüchtiges Antippen nichts auslöst
   e.preventDefault();
   if (ring && ring.id === id && ring.sticky) { closeRing(); return; }
-  const r = d.getBoundingClientRect();
-  openRing(id, r.left + r.width / 2, r.top + r.height / 2);
-  g = { kind: 'ring', pid: e.pointerId, id, x0: e.clientX, y0: e.clientY, t0: performance.now() };
+  if (ring) closeRing();
+  d.classList.add('pressing');
+  g = { kind: 'press', pid: e.pointerId, id, el: d, x0: e.clientX, y0: e.clientY };
+  g.timer = setTimeout(() => {
+    if (!g || g.kind !== 'press') return;
+    const r = d.getBoundingClientRect();
+    d.classList.remove('pressing');
+    openRing(id, r.left + r.width / 2, r.top + r.height / 2);
+    vibrate(store.state.settings.vibrate, 12);
+    g.kind = 'ring';
+  }, HOLD_MS);
+}
+
+const HOLD_MS = 420;
+let holdHintShown = false;
+function endPress(cur) {
+  clearTimeout(cur.timer);
+  cur.el.classList.remove('pressing');
 }
 
 function onMove(e) {
   if (!g || e.pointerId !== g.pid) return;
+  if (g.kind === 'press') {
+    // Wer vor dem Öffnen deutlich wegzieht, wollte nicht bewerten
+    if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 12) { endPress(g); g = null; }
+    return;
+  }
   if (g.kind === 'ring' && ring) {
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
     const dist = Math.hypot(dx, dy);
@@ -531,6 +564,11 @@ function onUp(e) {
   if (!g || e.pointerId !== g.pid) return;
   const cur = g;
   g = null;
+  if (cur.kind === 'press') {
+    endPress(cur);
+    if (!holdHintShown) { holdHintShown = true; toast('Zum Bewerten den Namen kurz gedrückt halten.'); }
+    return;
+  }
   if (cur.kind === 'ring') {
     if (!ring) return;
     if (ring.active != null) {
@@ -565,6 +603,7 @@ function onUp(e) {
 function onCancel(e) {
   if (!g || e.pointerId !== g.pid) return;
   if (g.kind === 'ring') closeRing();
+  if (g.kind === 'press') endPress(g);
   if (g.kind === 'tally') clearTimeout(g.timer);
   if (g.ghost) { g.ghost.remove(); g.el.classList.remove('lifted'); }
   g = null;

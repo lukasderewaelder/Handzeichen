@@ -96,3 +96,27 @@ export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export const clone = (o) => JSON.parse(JSON.stringify(o));
+
+/** Weiche Trennstellen (U+00AD) in längere Namen setzen, nach einfachen deutschen Silbenregeln:
+ *  vor einem Konsonanten zwischen zwei Vokalen (Ma-xi-mi-li-an) und zwischen zwei Konsonanten vor einem Vokal (An-na).
+ *  Mindestens drei Buchstaben vorn, zwei hinten; ch, ck, sch, ph, th, qu bleiben zusammen. */
+export function softHyphenate(name) {
+  return String(name).split(/(\s+|-)/).map((w) => {
+    if (w.length < 7 || /\s|-/.test(w)) return w;
+    const V = /[aeiouyäöüéèáàâêîôûAEIOUYÄÖÜÉ]/;
+    const isV = (ch) => V.test(ch);
+    const keep = ['ch', 'ck', 'ph', 'th', 'qu', 'sc'];
+    const cuts = [];
+    for (let i = 3; i <= w.length - 2; i++) {
+      const a = w[i - 1], b = w[i], c = w[i + 1];
+      if (!c) continue;
+      const pair = (w[i - 1] + w[i]).toLowerCase();
+      if (keep.includes(pair) || (w.slice(i - 2, i + 1).toLowerCase() === 'sch')) continue;
+      if (isV(a) && !isV(b) && isV(c)) cuts.push(i); // Vokal | Konsonant Vokal
+      else if (!isV(a) && !isV(b) && isV(c) && i >= 2 && isV(w[i - 2]) && !keep.includes((b + c).toLowerCase())) cuts.push(i); // VK | KV
+    }
+    let out = '', last = 0;
+    for (const i of cuts) { if (i - last >= 2) { out += w.slice(last, i) + '­'; last = i; } }
+    return out + w.slice(last);
+  }).join('');
+}

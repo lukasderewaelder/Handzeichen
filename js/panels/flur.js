@@ -296,8 +296,8 @@ export function openHelp() {
           const a = (i * 45 * Math.PI) / 180;
           return `<text x="${(Math.sin(a) * 78).toFixed(1)}" y="${(-Math.cos(a) * 78 + 5).toFixed(1)}" text-anchor="middle">${l}</text>`;
         }).join('')}<circle r="30"/><text y="5" text-anchor="middle" class="c">Name</text></svg></div>
-        <p>Drücke auf ein Pult und ziehe: nach oben ++, schräg rechts oben +, rechts ○, schräg rechts unten −, nach unten −−. Links unten trägt „fehlt“ ein, links ein Marker, links oben ein Joker-Punkt. Loslassen trägt ein.</p>
-        <p>Kurz antippen öffnet den Ring zum Antippen. In der Mitte öffnest du alles zur Person: Bemerkung, Joker einlösen, Auswertung, Einträge.</p></section>
+        <p>Halte ein Pult kurz gedrückt, bis der Ring erscheint, und ziehe: nach oben ++, schräg rechts oben +, rechts ○, schräg rechts unten −, nach unten −−. Links unten trägt „fehlt“ ein, links ein Marker, links oben ein Joker-Punkt. Loslassen trägt ein.</p>
+        <p>Lässt du nach dem Halten los, ohne zu ziehen, bleibt der Ring offen und du tippst die Wertung an. Kurzes Antippen eines Pults löst nichts aus. In der Mitte öffnest du alles zur Person: Bemerkung, Joker einlösen, Auswertung, Einträge.</p></section>
       <section><h3>Die Tafel unten</h3>
         <p><b>Runde</b>: Die App wählt nacheinander zufällig alle, die heute noch nicht dran waren. <b>Nachtragen</b>: anderer Tag, Strichliste, Import. <b>Auswertung</b>: Zahlen zum Kurs, der Raum zeigt sie mit an. <b>Auswahl</b>: mehrere Pulte antippen oder darüberstreichen und gemeinsam bewerten. Das zählt als ein Schritt beim Rückgängigmachen.</p></section>
       <section><h3>Tasten am PC</h3>
