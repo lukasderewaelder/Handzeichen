@@ -1,5 +1,5 @@
 // Offline-Betrieb: alle Dateien vorab speichern. Neue Version = neuer Cache-Name.
-const VERSION = '2026.12.14-4';
+const VERSION = '2026.12.14-5';
 const CACHE = `handzeichen-${VERSION}`;
 const FILES = [
   './',
@@ -13,6 +13,7 @@ const FILES = [
   'js/pdf.js',
   'js/reports.js',
   'js/room.js',
+  'js/install.js',
   'js/round.js',
   'js/store.js',
   'js/ui.js',

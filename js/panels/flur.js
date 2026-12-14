@@ -6,6 +6,7 @@ import { openCourseEditor } from './course.js';
 import { esc, fmtDate, fmtShort, todayKey, uid, plural, WD_SHORT, dateKey, weekday } from '../util.js';
 import { icon, h, openPanel, closePanel, confirmDialog, openModal, toast, saveFile, pickFile, $, $$ } from '../ui.js';
 import { VERSION } from '../version.js';
+import { installState, promptInstall } from '../install.js';
 
 export function openFlur() {
   const api = openPanel({ id: 'flur', side: 'left', title: 'Flur', live: true, render: (body) => {
@@ -29,11 +30,14 @@ export function openFlur() {
         </details>` : ''}
       </section>
       <section class="flur-links">
+        ${installRow()}
         <button class="linkrow" data-f="settings">${icon('settings')}<span>Einstellungen<small>Helligkeit, Bedienung, Halbjahre, Joker-Gründe, Marker</small></span></button>
         <button class="linkrow" data-f="backup">${icon('safe')}<span>Datensicherung<small>${s.settings.lastFileBackup ? `Datei vom ${fmtShort(s.settings.lastFileBackup.slice(0, 10))}` : 'noch keine Sicherungsdatei'}</small></span></button>
         <button class="linkrow" data-f="help">${icon('keyboard')}<span>Bedienung und Tasten<small>So funktioniert der Raum</small></span></button>
       </section>`;
   } });
+  const onInstall = () => { if (api.el.isConnected && !api.el.hidden) api.redraw(); else window.removeEventListener('hz-installchange', onInstall); };
+  window.addEventListener('hz-installchange', onInstall);
   api.body.addEventListener('click', async (e) => {
     const cb = e.target.closest('[data-course]');
     if (cb) { selectCourse(cb.dataset.course); closePanel(); render(); return; }
@@ -51,7 +55,36 @@ export function openFlur() {
     if (f === 'settings') openSettings();
     if (f === 'backup') openBackup();
     if (f === 'help') openHelp();
+    if (f === 'install') installFlow();
   });
+}
+
+function installRow() {
+  const st = installState();
+  if (st === 'installed') return '';
+  const sub = st === 'prompt' ? 'Eigenes Symbol auf dem Startbildschirm, läuft ohne Internet' : 'Anleitung für diesen Browser';
+  return `<button class="linkrow install" data-f="install">${icon('download')}<span>App installieren<small>${sub}</small></span></button>`;
+}
+
+async function installFlow() {
+  const st = installState();
+  if (st === 'prompt') {
+    const r = await promptInstall();
+    if (r === 'accepted') toast('Handzeichen wird installiert. Du findest es gleich auf dem Startbildschirm.');
+    return;
+  }
+  const steps = st === 'ios'
+    ? `<ol class="steps">
+        <li>Öffne diese Seite in <b>Safari</b> (auf dem iPhone gehen auch Chrome und Edge ab iOS 16.4).</li>
+        <li>Tippe auf <b>Teilen</b> (Quadrat mit Pfeil nach oben, unten oder oben in der Leiste).</li>
+        <li>Wähle <b>Zum Home-Bildschirm</b> und dann <b>Hinzufügen</b>.</li>
+      </ol>`
+    : `<ol class="steps">
+        <li>Öffne das <b>Menü des Browsers</b> (⋮ oder ⋯).</li>
+        <li>Wähle <b>App installieren</b>, <b>Installieren</b> oder <b>Zum Startbildschirm hinzufügen</b>.</li>
+      </ol>
+      <p class="hint">Fehlt der Eintrag, kann dieser Browser keine Apps installieren (etwa Firefox am Computer). Chrome und Edge können es; auf Android auch Firefox und Samsung Internet.</p>`;
+  openModal({ title: 'App installieren', body: `${steps}<p class="hint">Danach startet Handzeichen wie eine eigene App, auch ohne Internet. Deine Daten bleiben dieselben, solange du denselben Browser nutzt.</p>`, foot: '<button class="btn primary" data-close>Verstanden</button>' });
 }
 
 export async function deleteCourseFlow(id, after) {

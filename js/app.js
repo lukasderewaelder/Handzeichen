@@ -1,4 +1,5 @@
 // Start: Raum, Türschild, Tafel und Seitenleisten verbinden; Tasten, Helligkeit, Bildschirm anlassen, Updates.
+import './install.js';
 import { store, loadState, on, flush, save } from './store.js';
 import * as M from './model.js';
 import { ui, nav, setRender, render, course, doUndo, doRedo, rate, jokerPoint, setMode, termOf } from './ctx.js';
