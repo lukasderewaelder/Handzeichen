@@ -730,3 +730,105 @@ export function demoEntries(course, today = todayKey(), rnd = Math.random) {
   }
   return out;
 }
+
+/* ---------- Sicherung aus LessonObserver übernehmen ---------- */
+
+/** Erkennt eine Sicherungsdatei von LessonObserver (Wertungen in `events` statt `entries`) */
+export const isLessonObserverBackup = (obj) =>
+  !!obj && Array.isArray(obj.courses) && Array.isArray(obj.events) && !Array.isArray(obj.entries);
+
+/**
+ * Wandelt eine LessonObserver-Sicherung in einen Handzeichen-Stand um.
+ * Übernimmt Kurse, Personen, Sitzplan (Reihe 0 = vorn → Reihe 1), Kurstage, Joker-Grenze, Fehltage,
+ * Wertungen, Joker-Punkte (auch gesammelte mit Anzahl), eingelöste Joker, Marker, Bemerkungen und Einstellungen.
+ * Gibt { state, report } zurück; report zählt, was übernommen und was ausgelassen wurde.
+ */
+export function fromLessonObserver(lo) {
+  const base = emptyState();
+  const ls = lo.settings || {};
+  const markers = (Array.isArray(ls.tags) ? ls.tags : []).map((t) => ({
+    id: String(t.id), name: String(t.name || t.short || 'Marker'), short: String(t.short || String(t.name || '').slice(0, 3) || 'M'),
+  }));
+  const settings = {
+    ...base.settings,
+    theme: ['light', 'dark', 'system'].includes(ls.theme) ? ls.theme : base.settings.theme,
+    closeAfterAction: ls.closeAfter ?? base.settings.closeAfterAction,
+    vibrate: ls.haptics ?? base.settings.vibrate,
+    wakeLock: !!ls.wake,
+    showCourseAvg: !!ls.courseAvg,
+    jokerReasons: Array.isArray(ls.jokerReasons) ? ls.jokerReasons.map(String) : base.settings.jokerReasons,
+    markers: markers.length ? markers : base.settings.markers,
+    lastFileBackup: ls.lastBackup ? new Date(ls.lastBackup).toISOString() : null,
+  };
+  const size = ls.density === 'kompakt' || (!ls.density && ls.cols === 3) ? 'compact' : ls.density === 'detail' ? 'detail' : 'standard';
+  const report = { courses: 0, students: 0, seated: 0, entries: 0, undated: 0, byType: {}, skipped: {}, absences: 0 };
+  const absences = {};
+  const courses = lo.courses.map((c, i) => {
+    const students = (c.students || []).map((p) => ({ id: String(p.id), first: String(p.first || '').trim(), last: String(p.last || '').trim() }));
+    const ids = new Set(students.map((p) => p.id));
+    const plan = c.plan || {};
+    const rows = Math.max(1, Math.min(12, parseInt(plan.rows, 10) || 4));
+    const benches = Math.max(1, Math.min(8, parseInt(plan.desks, 10) || 3));
+    const map = {};
+    for (const [sid, n] of Object.entries(plan.pos || {})) {
+      if (!ids.has(sid) || !Number.isInteger(n) || n < 0) continue;
+      const r = Math.floor(n / (benches * 2)), k = n % (benches * 2);
+      if (r >= rows) continue;
+      const key = seatKey(r + 1, Math.floor(k / 2) + 1, k % 2);
+      if (!map[key]) { map[key] = sid; report.seated++; }
+    }
+    const abs = {};
+    for (const [d, list] of Object.entries(c.absent || {})) {
+      const v = (Array.isArray(list) ? list : []).map(String).filter((id) => ids.has(id));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && v.length) { abs[d] = v; report.absences += v.length; }
+    }
+    if (Object.keys(abs).length) absences[c.id] = abs;
+    report.courses++;
+    report.students += students.length;
+    return normalizeCourse({
+      id: String(c.id),
+      name: c.name || `Kurs ${i + 1}`,
+      subject: c.subject || '',
+      color: c.color || COURSE_COLORS[i % COURSE_COLORS.length],
+      days: (Array.isArray(c.days) ? c.days : []).map((d) => (Number(d) === 0 ? 7 : Number(d))).filter((d) => d >= 1 && d <= 7).sort(),
+      jokerPoints: Math.max(1, parseInt(c.jokerEvery, 10) || 5),
+      archived: !!c.archived,
+      students,
+      seat: { on: !!plan.on, rows, benches, map },
+      view: { mode: plan.on ? 'seat' : 'list', sort: 'last', size, names: ls.firstOnly === false ? 'full' : 'first' },
+    });
+  });
+  const known = new Map(courses.map((c) => [c.id, new Set(c.students.map((p) => p.id))]));
+  const markerIds = new Set(settings.markers.map((m) => m.id));
+  const entries = [];
+  const skip = (why) => { report.skipped[why] = (report.skipped[why] || 0) + 1; };
+  for (const e of lo.events) {
+    if (!e || !known.get(String(e.cid))?.has(String(e.sid))) { skip('ohne passenden Kurs oder Person'); continue; }
+    const date = typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : null;
+    const extra = {};
+    let type, value;
+    if (e.type === 'rate' && [2, 1, 0, -1, -2].includes(Number(e.val))) { type = 'rating'; value = Number(e.val); }
+    else if (e.type === 'joker') { type = 'joker'; value = Math.max(1, parseInt(e.n, 10) || 1); if (e.reason) extra.reason = String(e.reason); }
+    else if (e.type === 'redeem') { type = 'redeem'; value = 1; }
+    else if (e.type === 'tag' && e.tag != null) {
+      type = 'marker'; value = String(e.tag);
+      if (!markerIds.has(value)) { // Marker wurde in LessonObserver später gelöscht: mit gespeichertem Namen wieder anlegen
+        settings.markers.push({ id: value, name: String(e.tn || e.sh || 'Marker'), short: String(e.sh || String(e.tn || 'M').slice(0, 3)) });
+        markerIds.add(value);
+      }
+    }
+    else if (e.type === 'note' && String(e.note || '').trim()) { type = 'note'; value = String(e.note).trim(); }
+    else { skip(`Typ ${e.type}`); continue; }
+    entries.push({
+      id: String(e.id || uid()), courseId: String(e.cid), studentId: String(e.sid), type, value, date,
+      t: Number.isFinite(e.ts) && e.ts > 0 ? e.ts : (date ? parseKey(date).getTime() + 12 * 3600000 : Date.now()),
+      ...extra,
+    });
+    report.entries++;
+    report.byType[type] = (report.byType[type] || 0) + 1;
+    if (!date) report.undated++;
+  }
+  const active = courses.find((c) => c.id === String(ls.activeCourse) && !c.archived) || courses.find((c) => !c.archived);
+  const state = migrate({ ...base, settings, courses, entries, absences, ui: { courseId: active?.id || null } });
+  return { state, report };
+}

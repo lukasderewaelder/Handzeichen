@@ -198,6 +198,7 @@ export async function loadBackupFile() {
   if (!f) return;
   let obj;
   try { obj = JSON.parse(await f.text()); } catch { toast('Die Datei ist keine gültige Sicherungsdatei.'); return; }
+  if (M.isLessonObserverBackup(obj)) { await loadLessonObserver(obj); return; }
   const st = obj?.state || (obj?.courses ? obj : null);
   if (!st || !Array.isArray(st.courses)) { toast('In der Datei sind keine Kurse.'); return; }
   const ok = await confirmDialog({ title: 'Sicherung laden?', text: `Die Datei enthält ${plural(st.courses.length, 'Kurs', 'Kurse')} und ${plural((st.entries || []).length, 'Eintrag', 'Einträge')}${obj.exported ? ` (gespeichert am ${fmtDate(obj.exported.slice(0, 10))})` : ''}. Sie ersetzt die Daten auf diesem Gerät. Der jetzige Stand bleibt als automatische Sicherung erhalten.`, ok: 'Laden und ersetzen', danger: true });
@@ -205,6 +206,23 @@ export async function loadBackupFile() {
   await flush();
   replaceState(st, 'Sicherungsdatei geladen');
   toast('Sicherungsdatei geladen');
+}
+
+export async function loadLessonObserver(obj) {
+  const { state: st, report: r } = M.fromLessonObserver(obj);
+  const parts = [['rating', 'Wertung', 'Wertungen'], ['joker', 'Joker-Eintrag', 'Joker-Einträge'], ['redeem', 'eingelöster Joker', 'eingelöste Joker'], ['marker', 'Marker', 'Marker'], ['note', 'Bemerkung', 'Bemerkungen']]
+    .filter(([k]) => r.byType[k]).map(([k, one, many]) => plural(r.byType[k], one, many));
+  const skipped = Object.values(r.skipped).reduce((a, b) => a + b, 0);
+  const ok = await confirmDialog({
+    title: 'Sicherung aus LessonObserver übernehmen?',
+    text: `Die Datei enthält ${plural(r.courses, 'Kurs', 'Kurse')} mit ${plural(r.students, 'Person', 'Personen')}${r.seated ? ` (${r.seated} mit Sitzplatz)` : ''} und ${plural(r.entries, 'Eintrag', 'Einträge')}${parts.length ? `: ${parts.join(', ')}` : ''}.${r.undated ? ` ${plural(r.undated, 'Eintrag hat', 'Einträge haben')} kein Datum und ${r.undated === 1 ? 'zählt' : 'zählen'} in der Auswertung unter „Alles“.` : ''}${skipped ? ` ${plural(skipped, 'Eintrag wird', 'Einträge werden')} ausgelassen.` : ''} Halbjahre bitte danach in den Einstellungen prüfen. Die Daten auf diesem Gerät werden ersetzt; der jetzige Stand bleibt als automatische Sicherung erhalten.`,
+    ok: 'Übernehmen und ersetzen', danger: true,
+  });
+  if (!ok) return;
+  await flush();
+  replaceState(st, 'Sicherung aus LessonObserver übernommen');
+  closePanel({ silent: true });
+  toast(`Übernommen: ${plural(r.courses, 'Kurs', 'Kurse')}, ${plural(r.entries, 'Eintrag', 'Einträge')}`);
 }
 
 async function restoreBackup(id) {

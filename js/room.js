@@ -268,6 +268,11 @@ function fit(root, c, seatMode, x) {
   floor.style.setProperty('--fs', `${fs}px`);
   floor.style.setProperty('--gap', `${gap}px`);
   if (cols) floor.style.setProperty('--cols', cols);
+  // Einzelne lange Namen, die trotzdem nicht passen, bekommen eine eigene kleinere Schrift
+  for (const nm of floor.querySelectorAll('.desk .nm')) {
+    nm.style.fontSize = '';
+    if (nm.scrollWidth > nm.clientWidth + 1) nm.style.fontSize = `${Math.max(8, (fs * nm.clientWidth) / nm.scrollWidth - 0.2)}px`;
+  }
   lastFit = { W, H };
 }
 

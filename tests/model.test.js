@@ -180,3 +180,51 @@ test('Sicherungserinnerung nach 7 Tagen', () => {
   s.backupReminderSnoozed = '2026-12-19';
   assert.ok(!M.needsBackupReminder(s, '2026-12-19', '2026-12-01'));
 });
+
+test('Sicherung aus LessonObserver: Kurse, Sitzplan, Einträge, Einstellungen', () => {
+  const lo = {
+    v: 1,
+    settings: { activeCourse: 'c2', firstOnly: true, cols: 3, compact: 1, jokerReasons: ['Fleiß'], tags: [{ id: 't1', name: 'HA fehlt', short: 'H' }], lastBackup: 1792773658940 },
+    courses: [
+      { id: 'c1', name: '7a', subject: 'Mathe', jokerEvery: 4, archived: false, days: [1, 3, 0], color: '#2F5FD0',
+        students: [{ id: 'a', first: 'Ada', last: 'Lovelace' }, { id: 'b', first: 'Bo', last: '' }],
+        plan: { on: true, rows: 2, desks: 2, pos: { a: 0, b: 7 }, init: true }, absent: { '2026-10-20': ['b', 'x'] } },
+      { id: 'c2', name: '9b', students: [{ id: 'c', first: 'Cem', last: 'Can' }], plan: { on: false, rows: 4, desks: 3, pos: {} } },
+    ],
+    events: [
+      { id: 'e1', cid: 'c1', sid: 'a', ts: 1792700000000, date: '2026-10-20', type: 'rate', val: 2 },
+      { id: 'e2', cid: 'c1', sid: 'a', ts: 0, date: null, type: 'joker', bd: 1, imp: 1, n: 3 },
+      { id: 'e3', cid: 'c1', sid: 'a', ts: 1792700001000, date: '2026-10-20', type: 'joker', reason: 'Fleiß' },
+      { id: 'e4', cid: 'c1', sid: 'a', ts: 1792700002000, date: '2026-10-20', type: 'redeem' },
+      { id: 'e5', cid: 'c1', sid: 'b', ts: 1792700003000, date: '2026-10-20', type: 'tag', tag: 't1', tn: 'HA fehlt', sh: 'H' },
+      { id: 'e6', cid: 'c1', sid: 'b', ts: 1792700004000, date: '2026-10-20', type: 'tag', tag: 't9', tn: 'Lob', sh: 'L' },
+      { id: 'e7', cid: 'c2', sid: 'c', ts: 1792700005000, date: '2026-10-21', type: 'note', note: ' arbeitet gut ' },
+      { id: 'e8', cid: 'c2', sid: 'zz', ts: 1, date: '2026-10-21', type: 'rate', val: 1 },
+      { id: 'e9', cid: 'c2', sid: 'c', ts: 1, date: '2026-10-21', type: 'pick' },
+    ],
+  };
+  assert.equal(M.isLessonObserverBackup(lo), true);
+  assert.equal(M.isLessonObserverBackup({ courses: [], entries: [] }), false);
+  const { state, report } = M.fromLessonObserver(lo);
+  const c1 = state.courses[0];
+  assert.equal(c1.jokerPoints, 4);
+  assert.deepEqual(c1.days, [1, 3, 7]);
+  assert.equal(c1.view.mode, 'seat');
+  assert.equal(c1.view.size, 'compact');
+  // Platz 0 = vorderste Reihe, ganz links; Platz 7 bei 2 Bänken = Reihe 2, Bank 2, rechts
+  assert.deepEqual(c1.seat.map, { '1-1-0': 'a', '2-2-1': 'b' });
+  assert.deepEqual(state.absences, { c1: { '2026-10-20': ['b'] } });
+  assert.equal(state.ui.courseId, 'c2');
+  assert.equal(state.settings.markers.find((m) => m.id === 't1').short, 'H');
+  assert.equal(state.settings.markers.find((m) => m.id === 't9').name, 'Lob');
+  assert.deepEqual(state.settings.jokerReasons, ['Fleiß']);
+  assert.equal(report.entries, 7);
+  assert.deepEqual(report.byType, { rating: 1, joker: 2, redeem: 1, marker: 2, note: 1 });
+  assert.equal(report.undated, 1);
+  assert.equal(Object.values(report.skipped).reduce((a, b) => a + b, 0), 2);
+  const st = M.studentStats(state.entries.filter((e) => e.studentId === 'a'), { markers: state.settings.markers, perJoker: 4, allEntries: state.entries.filter((e) => e.studentId === 'a') });
+  assert.equal(st.n, 1);
+  assert.equal(state.entries.find((e) => e.id === 'e7').value, 'arbeitet gut');
+  assert.equal(state.entries.find((e) => e.id === 'e3').reason, 'Fleiß');
+  assert.equal(M.jokerState(state.entries.filter((e) => e.studentId === 'a'), 4).points, 4);
+});
