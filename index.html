@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Handzeichen</title>
   <meta name="description" content="Mündliche Mitarbeit im Unterricht erfassen und auswerten. Alle Daten bleiben im Gerät.">
-  <meta name="theme-color" content="#24433d">
+  <meta name="theme-color" content="#e3e5df">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Handzeichen">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="preload" href="fonts/ibm-plex-sans-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/atkinson-hyperlegible-latin-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
   <script>
     // Helligkeit vor dem ersten Zeichnen setzen (kein Aufblitzen)
@@ -24,9 +24,14 @@
 </head>
 <body>
   <div id="app">
-    <header class="head"></header>
-    <main tabindex="-1"></main>
-    <nav class="nav" aria-label="Bereiche"></nav>
+    <main class="stage" aria-label="Raum">
+      <header id="top" class="top"></header>
+      <div id="notes" class="notes" hidden></div>
+      <div id="room" class="room"></div>
+      <div id="tray" class="tray" hidden></div>
+      <footer id="board" class="board" aria-label="Tafel"></footer>
+    </main>
+    <aside id="panel" class="panel" hidden role="complementary"></aside>
   </div>
   <noscript><p style="padding:20px">Handzeichen braucht JavaScript.</p></noscript>
   <script type="module" src="js/app.js"></script>

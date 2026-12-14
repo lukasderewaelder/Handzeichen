@@ -1,22 +1,31 @@
-// Gemeinsamer Bedienzustand und Aktionen, die mehrere Ansichten nutzen.
+// Gemeinsamer Bedienzustand und Aktionen, die Raum, Tafel und Seitenleisten nutzen.
 import { store, commit, update } from './store.js';
 import * as M from './model.js';
-import { todayKey, fmtShort } from './util.js';
+import { todayKey, fmtShort, dateKey } from './util.js';
 import { toast, vibrate } from './ui.js';
 import * as S from './store.js';
 
 export const ui = {
-  tab: 'lesson', // lesson | round | stats | settings
+  // Was der Raum gerade tut: normal | select (Auswahl) | round (Runde) | tally (Strichliste) | arrange (Plätze umsetzen)
+  mode: 'normal',
   capture: { mode: 'today' }, // today | date | none
-  selecting: false,
   selected: new Set(),
   search: '',
   searchOpen: false,
   focus: false,
-  seatEdit: false,
-  seatPick: null,
-  stats: { period: 'h1', custom: {}, person: null, sort: 'name' },
-  lastStamp: null, // { ids, sym, cls }
+  lens: false, // Raum zeigt Auswertungszahlen (solange die Auswertung offen ist)
+  stats: { period: 'h1', custom: {}, sort: 'name' },
+  tally: null, // { date, type, counts: { sid: { key: n } } }
+  arrangePick: null, // { seat } | { tray }
+  fx: null, // { ids, sym, cls, at }
+};
+
+// Verweise auf Seitenleisten, die app.js einträgt (vermeidet Kreis-Importe)
+export const nav = {
+  openPerson: () => {},
+  openCourseEditor: () => {},
+  openBackfill: () => {},
+  refreshBoard: () => {},
 };
 
 let renderFn = () => {};
@@ -39,12 +48,22 @@ export function course() {
   return c;
 }
 
+export function setMode(mode) {
+  ui.mode = mode;
+  if (mode !== 'select') ui.selected.clear();
+  if (mode !== 'tally') ui.tally = null;
+  if (mode !== 'arrange') ui.arrangePick = null;
+  render();
+}
+
 export function selectCourse(id) {
   update((s) => { s.ui.courseId = id; });
   ui.selected.clear();
-  ui.selecting = false;
-  ui.seatEdit = false;
-  ui.stats.person = null;
+  ui.mode = 'normal';
+  ui.tally = null;
+  ui.arrangePick = null;
+  ui.search = '';
+  ui.searchOpen = false;
 }
 
 /** Datum für neue Einträge: heute, ein gewähltes Datum oder null (ohne Datum) */
@@ -55,55 +74,57 @@ export function captureDate() {
 }
 
 export function captureLabel() {
-  if (ui.capture.mode === 'none') return 'Ohne Datum';
+  if (ui.capture.mode === 'none') return 'ohne Datum';
   if (ui.capture.mode === 'date' && ui.capture.date !== todayKey()) return `Nachtrag ${fmtShort(ui.capture.date)}`;
   return `Heute, ${fmtShort(todayKey())}`;
 }
 
-/** Kurzform für schmale Bildschirme */
-export function captureShort() {
-  if (ui.capture.mode === 'none') return 'ohne Datum';
-  if (ui.capture.mode === 'date' && ui.capture.date !== todayKey()) return fmtShort(ui.capture.date);
-  return 'Heute';
-}
-
 export const isPastCapture = () => ui.capture.mode === 'none' || (ui.capture.mode === 'date' && ui.capture.date !== todayKey());
+
+export function setCapture(cap) {
+  ui.capture = cap.mode === 'date' && cap.date === todayKey() ? { mode: 'today' } : cap;
+  render();
+}
 
 export function nameMap(c = course()) {
   return M.displayNames(c.students, c.view.names);
 }
 
-const personLabel = (c, ids) => {
-  if (ids.length === 1) return nameMap(c)[ids[0]];
-  return `${ids.length} Personen`;
-};
+/** Einträge eines Erfassungstags (ohne Datum: die heute ohne Datum angelegten) */
+export function entriesOfCapture(c, date = captureDate()) {
+  const today = todayKey();
+  return store.state.entries.filter((e) => e.courseId === c.id && (date ? e.date === date : e.date === null && dateKey(new Date(e.t)) === today));
+}
+
+const personLabel = (c, ids) => (ids.length === 1 ? nameMap(c)[ids[0]] : `${ids.length} Personen`);
 
 /* ---------- Aktionen ---------- */
 
-function stampFx(ids, sym, cls) {
-  ui.lastStamp = { ids, sym, cls, at: Date.now() };
+function fx(ids, sym, cls) {
+  ui.fx = { ids, sym, cls, at: Date.now() };
 }
 
-export function rate(ids, v, { date = captureDate(), label } = {}) {
+export const vcls = (v) => 'v' + String(v).replace('-', 'm');
+
+export function rate(ids, v, { date = captureDate(), extra = {} } = {}) {
   const c = course();
   const r = M.ratingByV(v);
-  commit(label || `${r.sym} für ${personLabel(c, ids)}`, (s) => {
-    for (const id of ids) M.addEntry(s, M.makeEntry(c.id, id, 'rating', v, date));
+  fx(ids, r.sym, vcls(v));
+  commit(`${r.sym} für ${personLabel(c, ids)}`, (s) => {
+    for (const id of ids) M.addEntry(s, M.makeEntry(c.id, id, 'rating', v, date, extra));
   });
   vibrate(store.state.settings.vibrate);
-  stampFx(ids, r.sym, 'v' + String(v).replace('-', 'm'));
   undoToast(`${r.sym} für ${personLabel(c, ids)}${date ? '' : ' (ohne Datum)'}`);
 }
 
 export function jokerPoint(ids, reason = '') {
   const c = course();
   const date = captureDate();
+  fx(ids, '★', 'jp');
   commit(`Joker-Punkt für ${personLabel(c, ids)}`, (s) => {
     for (const id of ids) M.addEntry(s, M.makeEntry(c.id, id, 'joker', 1, date, reason ? { reason } : {}));
   });
   vibrate(store.state.settings.vibrate);
-  stampFx(ids, '★', 'jp');
-  // Neuer Joker erreicht?
   if (ids.length === 1) {
     const js = M.jokerState(store.state.entries.filter((e) => e.courseId === c.id && e.studentId === ids[0]), c.jokerPoints);
     if (js.progress === 0 && js.points > 0) { undoToast(`${personLabel(c, ids)} hat einen neuen Joker`); return; }
@@ -122,11 +143,11 @@ export function redeemJoker(id) {
 export function addMarker(ids, markerId) {
   const c = course();
   const m = store.state.settings.markers.find((x) => x.id === markerId);
+  fx(ids, m?.short || '', 'mk');
   commit(`${m?.short} für ${personLabel(c, ids)}`, (s) => {
     for (const id of ids) M.addEntry(s, M.makeEntry(c.id, id, 'marker', markerId, captureDate()));
   });
   vibrate(store.state.settings.vibrate);
-  stampFx(ids, m?.short || '', 'mk');
   undoToast(`${m?.short} für ${personLabel(c, ids)}`);
 }
 
@@ -138,12 +159,12 @@ export function addNote(id, text) {
   undoToast('Bemerkung gespeichert');
 }
 
-export function toggleAbsent(ids, on, date = captureDate() || todayKey()) {
+export function toggleAbsent(ids, onoff, date = captureDate() || todayKey()) {
   const c = course();
-  commit(`${personLabel(c, ids)} ${on ? 'abwesend' : 'anwesend'}`, (s) => {
-    for (const id of ids) M.setAbsent(s, c.id, id, date, on);
+  commit(`${personLabel(c, ids)} ${onoff ? 'abwesend' : 'anwesend'}`, (s) => {
+    for (const id of ids) M.setAbsent(s, c.id, id, date, onoff);
   });
-  undoToast(`${personLabel(c, ids)} ${on ? 'abwesend' : 'wieder anwesend'}`);
+  undoToast(`${personLabel(c, ids)} ${onoff ? 'abwesend' : 'wieder anwesend'}`);
 }
 
 export function deleteEntry(entryId) {
@@ -172,4 +193,12 @@ export function doRedo() {
   if (l) toast(`Wiederholt: ${l}`);
 }
 
-export const isAbsent = (id, date = captureDate()) => M.isAbsent(store.state, course().id, id, date);
+export const isAbsent = (id, date = captureDate() || todayKey()) => M.isAbsent(store.state, course().id, id, date);
+
+/** Aktuelles Halbjahr (für Detailangaben auf den Pulten) */
+export function termOf(key) {
+  const tr = store.state.settings.terms;
+  if (key >= tr.h1.start && key <= tr.h1.end) return 'h1';
+  if (key >= tr.h2.start && key <= tr.h2.end) return 'h2';
+  return 'all';
+}

@@ -5,7 +5,7 @@ import {
 } from './model.js';
 import { fmtDate, fmtNum, todayKey } from './util.js';
 
-export const RCOL = { 2: '#1f5d8c', 1: '#5b98c2', 0: '#8a929d', '-1': '#e0973a', '-2': '#93365c' };
+export const RCOL = { 2: '#1f3fa6', 1: '#5a82e0', 0: '#8b9089', '-1': '#e39b25', '-2': '#b42318' };
 const INK = '#18212e', MUTED = '#5b6676', LINE = '#d5dbe3', TAFEL = '#24433d';
 const NOTE = 'Ø Tendenz rechnet die Wertungen als Noten (++ = 1 bis −− = 5). Sie ist keine Zeugnisnote.';
 

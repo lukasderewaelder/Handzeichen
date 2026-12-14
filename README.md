@@ -1,6 +1,15 @@
 # Handzeichen
 
-Web-App zum Erfassen und Auswerten der mündlichen Mitarbeit, getrennt nach Kurs und Person. Alle Daten bleiben im Browser des Geräts (localStorage, automatische Sicherungen in IndexedDB). Nach dem ersten Aufruf läuft die App offline und lässt sich installieren.
+Web-App zum Erfassen und Auswerten der mündlichen Mitarbeit, gedacht vor allem fürs Handy. Alle Daten bleiben im Browser des Geräts (localStorage, automatische Sicherungen in IndexedDB). Nach dem ersten Aufruf läuft die App offline und lässt sich installieren.
+
+## Bedienidee: der Raum
+
+Es gibt keine Reiter und keine Menüleiste. Der Kurs füllt den Bildschirm als Raum, jede Person hat ein Pult (als Liste oder im Sitzplan, Reihe 1 unten an der Tafel). Der Raum scrollt nicht, die Pulte passen sich der Fläche an.
+
+- **Bewerten:** auf ein Pult drücken und in eine Richtung ziehen. Oben ++, rechts oben +, rechts ○, rechts unten −, unten −−; links unten fehlt, links Marker, links oben Joker-Punkt. Antippen öffnet den Ring zum Antippen, die Mitte öffnet die Person.
+- **Tafel (unten):** Runde, Nachtragen, Auswertung, Auswahl. Runde, Auswahl, Strichliste und Umsetzen laufen direkt im Raum; die Tafel zeigt dann die passenden Knöpfe.
+- **Türschild (oben links):** Kurs und Erfassungstag; öffnet den Flur mit Kursen, Einstellungen, Datensicherung und Hilfe.
+- **Leisten:** Person, Auswertung, Export, Kurs bearbeiten usw. kommen als Leiste von der Seite (Handy: ganzer Bildschirm, ab 980 px neben dem Raum).
 
 ## Starten
 
@@ -26,12 +35,16 @@ npm test
 |---|---|
 | `js/model.js` | Fachlogik ohne DOM: Wertungen, Joker, Statistik, Bewertungsrunde, Sitzplan, Namenslisten, Text-Import |
 | `js/store.js` | Zustand, Speichern, Rückgängig/Wiederholen (50 Schritte), automatische Sicherungen |
-| `js/ctx.js` | Bedienzustand (Reiter, Erfassungsdatum, Auswahl) und gemeinsame Aktionen |
-| `js/views/*.js` | Unterricht, Runde, Nachtragen (Strichliste, Import), Auswertung mit Export, Einstellungen |
+| `js/ctx.js` | Bedienzustand (Modus, Erfassungstag, Auswahl, Linse) und gemeinsame Aktionen |
+| `js/room.js` | Raum mit Pulten, Einpassen, Bewertungsring, Zeigergesten, Strichliste, Umsetzen |
+| `js/board.js` | Türschild und Werkzeuge oben, Hinweise, Tafel unten je nach Modus |
+| `js/round.js` | Bewertungsrunde (Reihenfolge, Fehlt, Später, letzte Wertung ändern) |
+| `js/panels/*.js` | Leisten: Person und Auswertung mit Export, Nachtragen und Import, Flur mit Einstellungen und Sicherung, Kurs bearbeiten und Raum einrichten |
+| `js/ui.js` | Leisten, Dialoge, Auswahlchips, Meldungen, Symbole |
 | `js/pdf.js` | eigener kleiner PDF-Schreiber (Helvetica, Linien, Flächen) |
 | `js/reports.js` | Schülerbericht, Kursübersicht, Beobachtungsprotokoll als PDF und CSV |
 | `sw.js` | Offline-Cache; neue Version = neue `VERSION` (muss mit `js/version.js` übereinstimmen) |
-| `tools/make-icons.mjs` | erzeugt `icons/` ohne Fremdpakete |
+| `tools/make-icons.mjs` | erzeugt `icons/` (Bewertungsring) ohne Fremdpakete |
 
 ## Neue Version veröffentlichen
 
@@ -44,8 +57,8 @@ Geöffnete Apps zeigen dann „Eine neue Version ist bereit“. Die Daten bleibe
 ## Datensicherung
 
 - Automatisch im Gerät: die letzten 20 Stände plus je ein Stand der letzten 14 Tage. Ist der normale Speicher leer, stellt die App den letzten Stand beim Start wieder her.
-- Sicherungsdatei (JSON) unter Einstellungen speichern und laden. Damit lassen sich Daten zwischen Geräten übertragen. Nach 7 Tagen ohne Sicherungsdatei erinnert die App daran.
+- Sicherungsdatei (JSON) im Flur unter Datensicherung speichern und laden. Damit lassen sich Daten zwischen Geräten übertragen. Nach 7 Tagen ohne Sicherungsdatei erinnert die App daran.
 
 ## Fremdmaterial
 
-Schriften: IBM Plex Sans und IBM Plex Sans Condensed, SIL Open Font License 1.1, siehe `fonts/QUELLEN.md`. Symbole und Logo sind selbst gezeichnet. Der Code entstand mit Unterstützung von Claude (KI).
+Schrift: Atkinson Hyperlegible (Braille Institute of America), SIL Open Font License 1.1, siehe `fonts/QUELLEN.md`. Symbole und Logo sind selbst gezeichnet. Der Code entstand mit Unterstützung von Claude (KI).
