@@ -188,6 +188,7 @@ export function confirmDialog({ title, text, ok = 'OK', danger = false, cancel =
 
 let chipsOpen = null;
 export const chipsAreOpen = () => !!chipsOpen;
+export const cancelChips = () => chipsOpen?.cancel();
 
 /** items: [{ label, sub?, value }]. Löst mit value oder undefined (abgebrochen) auf. */
 export function chooseAt({ x, y, title, items }) {

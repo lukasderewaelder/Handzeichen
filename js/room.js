@@ -218,11 +218,12 @@ function fit(root, c, seatMode, x) {
     const B = c.seat.benches, R = c.seat.rows;
     const narrow = W < 520;
     const aisle = narrow ? clamp(W * 0.025, 5, 10) : clamp(W * 0.035, 8, 34);
-    const rowGap = clamp(H * 0.025, 6, 22);
+    let rowGap = clamp(H * 0.025, 6, 22);
     tw = (W - (B - 1) * aisle - B * 3) / (2 * B);
     const rowH = (H - (R - 1) * rowGap) / R;
-    // Hochkant-Handy: schmale Pulte dürfen höher werden, damit Tippfläche und Wertungen Platz haben
-    th = narrow ? Math.min(rowH, Math.max(cfg.max * 1.6, 140)) : Math.min(rowH, (tw / cfg.asp) * 1.35, cfg.max);
+    // Hochkant-Handy: schmale Pulte etwas höher als breit (Platz für Wertungen), übrige Höhe in die Gänge zwischen den Reihen
+    th = narrow ? Math.min(rowH, Math.max(tw * 1.6, 84)) : Math.min(rowH, (tw / cfg.asp) * 1.35, cfg.max);
+    if (narrow && R > 1 && th < rowH) rowGap = Math.min(rowGap + ((rowH - th) * R) / (R - 1), 44);
     floor.style.setProperty('--aisle', `${aisle}px`);
     floor.style.setProperty('--rowgap', `${rowGap}px`);
   } else {
@@ -278,9 +279,14 @@ function fit(root, c, seatMode, x) {
   if (cols) floor.style.setProperty('--cols', cols);
   // Einzelne lange Namen, die trotzdem nicht passen, bekommen eine eigene kleinere Schrift
   for (const nm of floor.querySelectorAll('.desk .nm')) {
-    nm.style.fontSize = '';
+    nm.style.fontSize = ''; nm.classList.remove('one');
     if (tall) {
-      // höchstens zwei Zeilen und nichts ragt seitlich heraus
+      // lieber eine Zeile etwas kleiner als eine Trennung; sonst höchstens zwei Zeilen
+      nm.classList.add('one');
+      const ratio = nm.clientWidth / nm.scrollWidth;
+      if (ratio >= 1) continue;
+      if (ratio >= 0.85) { nm.style.fontSize = `${fs * ratio - 0.2}px`; continue; }
+      nm.classList.remove('one');
       let f = fs;
       const over = () => nm.scrollWidth > nm.clientWidth + 1 || nm.scrollHeight > f * 1.1 * 2 + 2;
       while (over() && f > 9) { f -= 0.5; nm.style.fontSize = `${f}px`; }

@@ -235,14 +235,15 @@ button.chair.target { border-color: var(--ink); background: color-mix(in srgb, v
 .size-compact .desk .lo { margin: 0; font-size: .74em; flex: 0 0 auto; }
 .size-compact .desk .jk { position: static; flex: none; margin-left: auto; }
 /* Hohe, schmale Pulte: Name oben (bis zwei Zeilen, Silbentrennung), Wertungen darunter, Joker unten */
-.floor.tall .desk { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: .35em; padding: .55em 3px .45em; }
+.floor.tall .desk { flex-direction: column; justify-content: flex-start; align-items: center; text-align: center; gap: .4em; padding: max(.6em, calc(var(--th) * .3 - .75em)) 3px .45em; }
 .floor.tall .desk .nm {
-  flex: none; padding: 0; overflow: hidden; text-overflow: clip; white-space: normal; line-height: 1.1;
+  flex: none; align-self: stretch; padding: 0; overflow: hidden; text-overflow: clip; white-space: normal; line-height: 1.1;
   hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal; word-break: normal;
 }
-.floor.tall .desk .lo { flex-wrap: wrap; white-space: normal; font-size: 1.05em; gap: .15em .35em; margin: 0; min-height: 0; }
+.floor.tall .desk .lo { flex-wrap: wrap; justify-content: center; white-space: normal; font-size: 1.05em; gap: .15em .35em; margin: 0; min-height: 0; }
 .floor.tall .desk .gone { font-size: .8em; }
-.floor.tall .desk .jk { position: static; margin-top: auto; font-size: .85em; }
+.floor.tall .desk .jk { position: absolute; top: auto; bottom: .3em; right: .4em; font-size: .8em; }
+.floor.tall .desk .nm.one { white-space: nowrap; }
 .floor.tall .desk .dt { white-space: normal; font-size: .7em; }
 .floor.tall .desk.done .nm::after { content: ''; }
 .floor.tall .desk.done .lo::before { content: '✓'; color: var(--ink-2); }

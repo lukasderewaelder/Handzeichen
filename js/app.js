@@ -11,7 +11,7 @@ import { openBackfill } from './panels/backfill.js';
 import { openFlur, saveBackupFile } from './panels/flur.js';
 import { openCourseEditor, openRoomPanel } from './panels/course.js';
 import { esc, todayKey } from './util.js';
-import { $, toast, currentPanel, closePanel, topModal, chipsAreOpen, chooseAt } from './ui.js';
+import { $, toast, currentPanel, closePanel, topModal, chipsAreOpen, cancelChips, chooseAt } from './ui.js';
 import { VERSION } from './version.js';
 
 const els = {
@@ -55,6 +55,43 @@ function targetIds() {
   if (pid) return [pid];
   const el = document.activeElement?.closest?.('#room [data-id], #tray [data-id]');
   return el ? [el.dataset.id] : null;
+}
+
+/* ---------- Zurück-Taste (Android, Browser) ----------
+ * Ein eigener Verlaufseintrag fängt „Zurück“ ab: erst schließt sie, was offen ist
+ * (Rückfrage, Auswahl, Ring, Seitenleiste, Modus, Suche). Ist nichts offen, kommt
+ * ein Hinweis; erst ein zweites Zurück innerhalb kurzer Zeit verlässt die App.
+ */
+let leaveUntil = 0;
+function closeTopLayer() {
+  const m = topModal();
+  if (m) { m.close(); return true; }
+  if (chipsAreOpen()) { cancelChips(); return true; }
+  if (ringOpen()) { closeRing(true); return true; }
+  const p = currentPanel();
+  if (p) { if (p.spec.back) p.spec.back(); else closePanel(); return true; }
+  if (ui.mode !== 'normal') { setMode('normal'); return true; }
+  if (ui.searchOpen || ui.search) { ui.searchOpen = false; ui.search = ''; render(); return true; }
+  if (ui.focus) { ui.focus = false; render(); return true; }
+  return false;
+}
+function armBack() {
+  if (history.state?.hz) return;
+  history.pushState({ hz: 1 }, '');
+}
+function setupBack() {
+  // Chrome überspringt Einträge ohne Nutzeraktion, daher (wieder) beim Antippen anlegen
+  const arm = () => { if (Date.now() > leaveUntil) armBack(); };
+  document.addEventListener('pointerdown', arm, true);
+  document.addEventListener('keydown', arm, true);
+  armBack();
+  window.addEventListener('popstate', () => {
+    if (closeTopLayer()) { leaveUntil = 0; armBack(); return; }
+    if (Date.now() < leaveUntil) { history.back(); return; }
+    leaveUntil = Date.now() + 2500;
+    toast('Nochmal „Zurück“ zum Verlassen.', { ms: 2500 });
+    setTimeout(() => { if (Date.now() >= leaveUntil) armBack(); }, 2600);
+  });
 }
 
 async function onKey(e) {
@@ -195,6 +232,7 @@ async function boot() {
   if (action === 'runde' && course()?.students.length) { prepareRound(); ui.mode = 'round'; }
 
   renderAll();
+  setupBack();
   syncWakeLock();
   if (action === 'nachtragen' && course()) openBackfill();
   setupSW();
